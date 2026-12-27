@@ -48,6 +48,7 @@ interface LevelSelectProps {
   onShareToast?: (message: string) => void;
   onStartDaily?: () => void;
   onStartEndless?: () => void;
+  onResumeEndless: () => void;
   onOpenDailyBoard?: () => void;
   onOpenWeeklyBoard?: () => void;
   scoreboardTab?: ScoreboardTab;
@@ -76,6 +77,7 @@ export function LevelSelect({
   onShareToast,
   onStartDaily,
   onStartEndless,
+  onResumeEndless,
   onOpenDailyBoard,
   onOpenWeeklyBoard,
   scoreboardTab = 'all',
@@ -194,7 +196,7 @@ export function LevelSelect({
             <DailyCard onPlay={onStartDaily} onOpenBoard={onOpenDailyBoard} />
           )}
           {onOpenWeeklyBoard && <WeeklyCard key={scoreRefreshKey} onOpenBoard={onOpenWeeklyBoard} />}
-          {onStartEndless && <EndlessCard onPlay={onStartEndless} />}
+          {onStartEndless && <EndlessCard onPlay={onStartEndless} onResume={onResumeEndless} />}
           <p className="level-select__section-title">Galaksi yolu</p>
 
           <ol className="journey-path">

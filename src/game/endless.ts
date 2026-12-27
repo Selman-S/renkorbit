@@ -4,10 +4,12 @@
  */
 import { getBaselineMinMoves } from './journeyBonusTargets';
 import type { ColorCount, GameSettings } from './levelConfig';
-import { MAX_COLORS } from './levelConfig';
+import { buildConfig, MAX_COLORS } from './levelConfig';
 import { getCompletedCount, hashString } from './progressionMap';
+import type { Column, GameState, SavedBoard } from './types';
 
 const BEST_KEY = 'renkorbit_endless_best';
+const RUN_KEY = 'renkorbit_endless_run';
 
 /** Journey steps required before endless unlocks */
 export const ENDLESS_UNLOCK_STEPS = 6;
@@ -90,6 +92,98 @@ export function calculateEndlessCoins(stagesCleared: number, isNewBest: boolean)
   return stagesCleared * 5 + (isNewBest ? 50 : 0);
 }
 
+/** An unfinished run; board is null when the next stage starts fresh */
+export interface SavedEndlessRun {
+  run: EndlessRun;
+  board: SavedBoard | null;
+}
+
+/** Undos are capped per board, so older snapshots can never be reached */
+function toSavedBoard(state: GameState): SavedBoard {
+  return {
+    columns: state.columns,
+    moves: state.moves,
+    combo: state.combo,
+    comboWindow: state.comboWindow,
+    comboScore: state.comboScore,
+    maxCombo: state.maxCombo,
+    tubeScores: state.tubeScores,
+    undosUsed: state.undosUsed,
+    elapsedSec: state.elapsedSec,
+    history: state.history.slice(-ENDLESS_UNDO_LIMIT),
+  };
+}
+
+export function saveEndlessRun(run: EndlessRun, state: GameState): void {
+  try {
+    const board = state.status === 'playing' ? toSavedBoard(state) : null;
+    localStorage.setItem(RUN_KEY, JSON.stringify({ run, board }));
+  } catch {
+    /* ignore */
+  }
+}
+
+export function clearEndlessRun(): void {
+  try {
+    localStorage.removeItem(RUN_KEY);
+  } catch {
+    /* ignore */
+  }
+}
+
+const isCount = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isInteger(value) && value >= 0;
+
+/** Right tube count, nothing over capacity, every color fully present */
+function isValidColumns(columns: unknown, stage: number): columns is Column[] {
+  const config = buildConfig(getEndlessStageSettings(stage));
+  if (!Array.isArray(columns) || columns.length !== config.columns) return false;
+  if (!columns.every((c) => Array.isArray(c) && c.length <= config.capacity)) return false;
+  const counts = new Map<unknown, number>();
+  for (const ball of columns.flat()) counts.set(ball, (counts.get(ball) ?? 0) + 1);
+  return (
+    counts.size === config.colors && [...counts.values()].every((n) => n === config.capacity)
+  );
+}
+
+function isValidBoard(board: SavedBoard | null, stage: number): board is SavedBoard {
+  return (
+    !!board &&
+    [
+      board.moves,
+      board.combo,
+      board.comboWindow,
+      board.comboScore,
+      board.maxCombo,
+      board.undosUsed,
+      board.elapsedSec,
+    ].every(isCount) &&
+    !!board.tubeScores &&
+    typeof board.tubeScores === 'object' &&
+    isValidColumns(board.columns, stage) &&
+    Array.isArray(board.history) &&
+    board.history.every((h) => !!h && !!h.tubeScores && isValidColumns(h.columns, stage))
+  );
+}
+
+/** The run to continue, or null. A cleared stage resumes at the next one. */
+export function loadEndlessRun(): SavedEndlessRun | null {
+  try {
+    const raw = localStorage.getItem(RUN_KEY);
+    if (!raw) return null;
+    const { run, board } = JSON.parse(raw) as SavedEndlessRun;
+    if (![run.seedBase, run.stage, run.runScore, run.stagesCleared].every(isCount)) return null;
+    if (run.stage < 1) return null;
+    if (run.stagesCleared >= run.stage) {
+      return { run: { ...run, stage: run.stage + 1 }, board: null };
+    }
+    // A damaged board restarts its stage; the run itself is still good
+    return { run, board: isValidBoard(board, run.stage) ? board : null };
+  } catch {
+    return null;
+  }
+}
+
 export interface EndlessRunResult {
   runScore: number;
   stagesCleared: number;
@@ -98,8 +192,9 @@ export interface EndlessRunResult {
   coins: number;
 }
 
-/** Close out a run: store a new best if beaten, report coins to award */
+/** Close out a run: drop its save, store a new best if beaten, report coins to award */
 export function finishEndlessRun(run: EndlessRun): EndlessRunResult {
+  clearEndlessRun();
   const previousBest = loadEndlessBest();
   const isNewBest =
     run.stagesCleared > 0 && (previousBest === null || run.runScore > previousBest.runScore);

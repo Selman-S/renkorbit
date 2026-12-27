@@ -33,6 +33,20 @@ export interface MoveSnapshot {
   tubeScores: TubeScores;
 }
 
+/** Mid-board progress that can be written to storage and restored later */
+export interface SavedBoard {
+  columns: Column[];
+  moves: number;
+  combo: number;
+  comboWindow: number;
+  comboScore: number;
+  maxCombo: number;
+  tubeScores: TubeScores;
+  undosUsed: number;
+  elapsedSec: number;
+  history: MoveSnapshot[];
+}
+
 export interface GameState {
   settings: GameSettings;
   gameKey: string;
@@ -78,6 +92,8 @@ export type GameAction =
       journeyStep?: number;
       dailyDate?: string;
       endlessStage?: number;
+      /** Continue this board instead of starting it fresh */
+      resume?: SavedBoard;
     }
   | { type: 'CLEAR_SHAKE' }
   | { type: 'CLEAR_COMBO_POPS' }

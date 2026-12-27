@@ -72,7 +72,8 @@ Mobil ve tablet odaklı web tabanlı renk sıralama bulmacası.
 - Limit dolunca **koşu biter** ("Hamle bitti!"); aşama başına 3 geri alma, "Yeniden" yok
 - Koşu puanı = Σ tahta puanı × aşama çarpanı (×1.0, ×1.1, ×1.2 …)
 - Koşu sonu: en iyi koşu kaydı, coin `5 × aşama + 50 (yeni rekor)`; **toplam puana/liderliğe eklenmez**
-- Koşu ortasında Menü → "Koşuyu bitir?" onayı; sonuç paylaşılabilir
+- Koşu otomatik kaydedilir: Menü'ye dönünce ya da uygulama kapanınca karttaki **Devam Et** aynı tahtadan (hamle, süre, combo, geri alma hakkı dahil) sürdürür
+- **Yeni koşu** onay ister; bekleyen koşu bitirilip puanı ve coin'i yazılır. Sonuç paylaşılabilir
 
 ---
 

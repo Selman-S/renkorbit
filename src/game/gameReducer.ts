@@ -22,12 +22,14 @@ import {
   type GameSettings,
 } from './levelConfig';
 import { generatePuzzle } from './puzzleGenerator';
-import type { GameAction, GameState } from './types';
+import type { GameAction, GameState, SavedBoard } from './types';
 
 export interface BootOptions {
   journeyStep?: number;
   dailyDate?: string;
   endlessStage?: number;
+  /** Continue this board instead of starting it fresh */
+  resume?: SavedBoard;
 }
 
 function buildInitialState(
@@ -108,6 +110,7 @@ function buildInitialState(
     history: [],
     invalidShake: null,
     seed: puzzle.seed,
+    ...options.resume,
   };
 }
 
@@ -148,6 +151,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
         journeyStep: action.journeyStep,
         dailyDate: action.dailyDate,
         endlessStage: action.endlessStage,
+        resume: action.resume,
       });
 
     case 'NEW_GAME':

@@ -83,7 +83,8 @@
 - [x] Aşama başına **hamle limiti** (playtest optimumu × 2.2 → ×1.5'e daralır); limit dolunca koşu biter
 - [x] Aşama çarpanı ×1.0, ×1.1, ×1.2 …; aşama başına 3 geri alma; "Yeniden" kapalı
 - [x] Koşu sonu: en iyi koşu (`renkorbit_endless_best`), coin `5 × aşama + 50 (rekor)`; toplam puana eklenmez
-- [x] Menüde kart (6 adım sonra açılır), koşu ortasında menü → onay, sonuç paylaşımı
+- [x] Menüde kart (6 adım sonra açılır), sonuç paylaşımı
+- [x] Yarım kalan koşu kaydedilir (`renkorbit_endless_run`), kartta "Devam Et" / "Yeni koşu"
 - [x] Rozet: Sonsuz Gezgin (10 aşama)
 - [ ] Online sonsuz mod tablosu (`endless_runs`) — istenirse
 - [ ] Aşama 15+ zorluk platosu (12×12, limit ×1.5 sabit) — oyuncu verisine göre ayarla

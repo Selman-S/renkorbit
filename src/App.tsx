@@ -20,7 +20,9 @@ import {
   getEndlessShareText,
   getEndlessStageSettings,
   isEndlessUnlocked,
+  loadEndlessRun,
   newEndlessRun,
+  saveEndlessRun,
   type EndlessRun,
   type EndlessRunResult,
 } from './game/endless';
@@ -81,6 +83,7 @@ import {
 } from './game/stars';
 import { canUndo } from './game/gameReducer';
 import { useGame } from './hooks/useGame';
+import type { SavedBoard } from './game/types';
 import { useSound } from './hooks/useSound';
 import { checkRankPromotion, migratePlayerRank, type PlayerRank } from './game/ranks';
 import './styles/global.css';
@@ -124,8 +127,6 @@ function App() {
   const [endlessRun, setEndlessRun] = useState<EndlessRun | null>(null);
   const [endlessStageInfo, setEndlessStageInfo] = useState<EndlessStageInfo | null>(null);
   const [runResult, setRunResult] = useState<EndlessRunResult | null>(null);
-  const [runEndReason, setRunEndReason] = useState<'moves' | 'quit'>('moves');
-  const [confirmQuitRun, setConfirmQuitRun] = useState(false);
 
   // Freeze the clock whenever the board isn't the thing on screen
   const gamePaused =
@@ -134,8 +135,7 @@ function App() {
     showScoreboard ||
     showShop ||
     showProfile ||
-    showStatistics ||
-    confirmQuitRun;
+    showStatistics;
 
   const { state, moveBalls, canDrop, undo, newGame, setGame, clearComboPops, clearComboBreaks } =
     useGame(activeSettings, { paused: gamePaused });
@@ -327,7 +327,7 @@ function App() {
 
   /** Close the run once: store best, award coins, show the summary */
   const endRun = useCallback(
-    (run: EndlessRun, reason: 'moves' | 'quit') => {
+    (run: EndlessRun) => {
       const result = finishEndlessRun(run);
       creditWeekly(result.runScore);
       if (result.coins > 0) {
@@ -337,7 +337,6 @@ function App() {
       const unlocked = checkAchievements();
       if (unlocked.length > 0) setProfileRefreshKey((n) => n + 1);
       setEndlessRun(null);
-      setRunEndReason(reason);
       return result;
     },
     [],
@@ -352,8 +351,18 @@ function App() {
     }
     if (runLostHandled.current || !endlessRun) return;
     runLostHandled.current = true;
-    setRunResult(endRun(endlessRun, 'moves'));
+    setRunResult(endRun(endlessRun));
   }, [state.status, state.endlessStage, endlessRun, endRun]);
+
+  // Keep the live run on disk so closing the app or leaving to the menu can't lose it
+  useEffect(() => {
+    if (!endlessRun || state.endlessStage !== endlessRun.stage) return;
+    // Won boards wait until the win effect above has added their score to the run
+    const cleared = endlessRun.stagesCleared >= endlessRun.stage;
+    if (state.status === 'playing' ? !cleared : state.status === 'won' && cleared) {
+      saveEndlessRun(endlessRun, state);
+    }
+  }, [endlessRun, state]);
 
   useEffect(() => {
     if (state.comboPops.length === 0) return;
@@ -415,6 +424,14 @@ function App() {
     }, 2200);
   }, []);
 
+  const showRunBankedToast = useCallback(
+    (result: EndlessRunResult) => {
+      if (result.stagesCleared === 0) return;
+      showShareToast(`Koşu bitti: ${result.stagesCleared} aşama · ${result.runScore} puan`);
+    },
+    [showShareToast],
+  );
+
   const handleSharePuzzle = useCallback(async () => {
     if (screen !== 'game') return;
     try {
@@ -455,15 +472,14 @@ function App() {
     setDailyWinInfo(null);
     setEndlessStageInfo(null);
     setRunResult(null);
-    setConfirmQuitRun(false);
   }, []);
 
   const startEndlessBoard = useCallback(
-    (run: EndlessRun) => {
+    (run: EndlessRun, resume?: SavedBoard) => {
       const settings = getEndlessStageSettings(run.stage);
       unlock();
       setActiveSettings(settings);
-      setGame(settings, getEndlessSeed(run), { endlessStage: run.stage });
+      setGame(settings, getEndlessSeed(run), { endlessStage: run.stage, resume });
       setScreen('game');
       resetRoundUi();
       setShowTutorial(false);
@@ -473,9 +489,19 @@ function App() {
 
   const startEndless = useCallback(() => {
     if (!isEndlessUnlocked()) return;
+    // Starting over closes the parked run, so its points and coins still count
+    const parked = loadEndlessRun();
+    if (parked) showRunBankedToast(endRun(parked.run));
     const run = newEndlessRun();
     setEndlessRun(run);
     startEndlessBoard(run);
+  }, [startEndlessBoard, endRun, showRunBankedToast]);
+
+  const resumeEndless = useCallback(() => {
+    const parked = loadEndlessRun();
+    if (!parked) return;
+    setEndlessRun(parked.run);
+    startEndlessBoard(parked.run, parked.board ?? undefined);
   }, [startEndlessBoard]);
 
   const startNextEndlessStage = useCallback(() => {
@@ -626,31 +652,18 @@ function App() {
 
   const goMenu = useCallback(() => setScreen('menu'), []);
 
-  // Endless: leaving mid-run asks first; between stages it just closes the run
+  // Endless: the run is already saved, so leaving just parks it for "Devam Et"
   const handleMenu = useCallback(() => {
-    if (!endlessRun || state.endlessStage === null) {
-      goMenu();
-      return;
-    }
-    if (state.status === 'playing') {
-      setConfirmQuitRun(true);
-      return;
-    }
-    const result = endRun(endlessRun, 'quit');
     goMenu();
-    if (result.stagesCleared > 0) {
-      showShareToast(`Koşu bitti: ${result.stagesCleared} aşama · ${result.runScore} puan`);
-    }
-  }, [endlessRun, state.endlessStage, state.status, goMenu, endRun, showShareToast]);
-
-  const confirmQuit = useCallback(() => {
-    setConfirmQuitRun(false);
-    if (!endlessRun) {
-      goMenu();
+    if (!endlessRun || state.endlessStage === null) return;
+    if (loadEndlessRun()) {
+      setEndlessRun(null);
+      showShareToast('Koşun kaydedildi, menüden devam edebilirsin');
       return;
     }
-    setRunResult(endRun(endlessRun, 'quit'));
-  }, [endlessRun, endRun, goMenu]);
+    // Storage unavailable — bank the run instead of losing it
+    showRunBankedToast(endRun(endlessRun));
+  }, [endlessRun, state.endlessStage, goMenu, endRun, showShareToast, showRunBankedToast]);
 
   const handleUndo = useCallback(() => {
     undo();
@@ -696,6 +709,7 @@ function App() {
           onStartStep={startJourneyStep}
           onStartDaily={startDaily}
           onStartEndless={startEndless}
+          onResumeEndless={resumeEndless}
           onOpenLeaderboard={() => openScoreboard('all')}
           onOpenDailyBoard={() => openScoreboard('daily')}
           onOpenWeeklyBoard={() => openScoreboard('week')}
@@ -781,11 +795,7 @@ function App() {
               <TimeUpModal state={state} onRetry={restartBoard} onMenu={goMenu} />
             ) : (
               <RunOverModal
-                confirmQuit={confirmQuitRun ? endlessRun : null}
                 result={runResult}
-                reason={runEndReason}
-                onCancelQuit={() => setConfirmQuitRun(false)}
-                onConfirmQuit={confirmQuit}
                 onNewRun={startEndless}
                 onMenu={goMenu}
                 onShare={shareRunResult}
