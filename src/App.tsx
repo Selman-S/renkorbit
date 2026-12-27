@@ -82,6 +82,7 @@ import {
   type StarCount,
 } from './game/stars';
 import { canUndo } from './game/gameReducer';
+import { useAutoUpdate } from './hooks/useAutoUpdate';
 import { useGame } from './hooks/useGame';
 import type { SavedBoard } from './game/types';
 import { useSound } from './hooks/useSound';
@@ -140,6 +141,15 @@ function App() {
   const { state, moveBalls, canDrop, undo, newGame, setGame, clearComboPops, clearComboBreaks } =
     useGame(activeSettings, { paused: gamePaused });
   const { play, muted, toggleMute, unlock } = useSound();
+  useAutoUpdate(
+    usernameReady &&
+      screen === 'menu' &&
+      !showScoreboard &&
+      !showShop &&
+      !showProfile &&
+      !showStatistics &&
+      promotedRank === null,
+  );
 
   const prevInvalidShake = useRef<number | null>(null);
   const winHandled = useRef(false);

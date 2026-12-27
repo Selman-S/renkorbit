@@ -38,7 +38,7 @@ React 19, TypeScript 6, Vite 8, framer-motion. Online liderlik tablosu için Sup
   - `coins.ts`, `shop.ts`, `achievements.ts`, `statistics.ts`, `scoreHistory.ts`: ekonomi ve meta sistemler
   - `shareGame.ts`, `sharePuzzle.ts`: paylaşım
   - `storage.ts`: kullanıcı adı, player id, tutorial ve ses ayarı
-- `src/hooks/`: `useGame`, `useBoardLayout`, `useSound`, `usePwaInstall`
+- `src/hooks/`: `useGame`, `useBoardLayout`, `useSound`, `usePwaInstall`, `useAutoUpdate` (menüdeyken yeni deploy'u algılayıp sayfayı yeniler; oyun sırasında asla yenilemez)
 - `src/lib/supabase.ts`: Supabase istemcisi. Env yoksa `null` döner.
 - `supabase/`: `schema.sql`, `daily_scores.sql`, `weekly_scores.sql`, `secure-rls.sql`, `reset-leaderboard.sql`
 - `docs/`: FEATURES, ROADMAP, SUPABASE, MOBILE_TEST, PWA_INSTALL. `TODO.md` ve `todos/` görev takibi.
