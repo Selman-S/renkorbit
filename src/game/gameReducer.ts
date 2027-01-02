@@ -13,6 +13,7 @@ import {
   getJourneyStepId,
   getJourneyUndoLimit,
 } from './progressionMap';
+import { RECORD_GAME_KEY, RECORD_LABEL, RECORD_SETTINGS } from './moveRecords';
 import { canMove, checkWin, cloneColumns, moveBalls } from './gameLogic';
 import {
   buildConfig,
@@ -28,6 +29,7 @@ export interface BootOptions {
   journeyStep?: number;
   dailyDate?: string;
   endlessStage?: number;
+  recordAttempt?: boolean;
   /** Continue this board instead of starting it fresh */
   resume?: SavedBoard;
 }
@@ -43,6 +45,7 @@ function buildInitialState(
   const isDaily = dailyDate !== undefined;
   const endlessStage = !isJourney && !isDaily ? options.endlessStage : undefined;
   const isEndless = endlessStage !== undefined;
+  const isRecord = !isJourney && !isDaily && !isEndless && options.recordAttempt === true;
 
   const playSettings = isJourney
     ? getJourneySettings(journeyStep)
@@ -50,7 +53,9 @@ function buildInitialState(
       ? getDailySettings(dailyDate)
       : isEndless
         ? getEndlessStageSettings(endlessStage)
-        : settings;
+        : isRecord
+          ? RECORD_SETTINGS
+          : settings;
 
   const puzzleSeed =
     seed ??
@@ -65,7 +70,9 @@ function buildInitialState(
       ? { ...baseConfig, label: getDailyLabel(dailyDate) }
       : isEndless
         ? { ...baseConfig, label: getEndlessLabel(endlessStage) }
-        : baseConfig;
+        : isRecord
+          ? { ...baseConfig, label: RECORD_LABEL }
+          : baseConfig;
 
   const timeLimitSec =
     playSettings.playMode === 'timed' ? getTimeLimitSec(playSettings.colors) : null;
@@ -76,10 +83,12 @@ function buildInitialState(
       ? getDailyGameKey(dailyDate)
       : isEndless
         ? 'endless'
-        : getGameKey(playSettings);
+        : isRecord
+          ? RECORD_GAME_KEY
+          : getGameKey(playSettings);
   const undoLimit = isJourney
     ? getJourneyUndoLimit(journeyStep)
-    : isEndless
+    : isEndless || isRecord
       ? ENDLESS_UNDO_LIMIT
       : null;
 
@@ -89,6 +98,7 @@ function buildInitialState(
     journeyStep: isJourney ? journeyStep : null,
     dailyDate: isDaily ? dailyDate : null,
     endlessStage: isEndless ? endlessStage : null,
+    recordAttempt: isRecord,
     moveLimit: isEndless ? getEndlessMoveLimit(endlessStage) : null,
     gameKey,
     config,
@@ -123,6 +133,7 @@ function bootOptionsFromState(state: GameState): BootOptions {
     journeyStep: state.journeyStep ?? undefined,
     dailyDate: state.dailyDate ?? undefined,
     endlessStage: state.endlessStage ?? undefined,
+    recordAttempt: state.recordAttempt,
   };
 }
 
@@ -151,6 +162,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
         journeyStep: action.journeyStep,
         dailyDate: action.dailyDate,
         endlessStage: action.endlessStage,
+        recordAttempt: action.recordAttempt,
         resume: action.resume,
       });
 

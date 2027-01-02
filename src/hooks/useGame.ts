@@ -42,7 +42,7 @@ export function useGame(
     dispatch({ type: 'NEW_GAME', seed });
   }, []);
 
-  /** mode picks journey / daily / endless; omit for a free (shared) board */
+  /** mode picks journey / daily / endless / record; omit for a free (shared) board */
   const setGame = useCallback(
     (settings: GameSettings, seed?: number, mode: BootOptions = {}) => {
       dispatch({ type: 'SET_GAME', settings, seed, ...mode });

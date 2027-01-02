@@ -11,6 +11,7 @@ import { ComboBurstLayer, type ComboBurstItem } from './components/ComboBurst';
 import { ShareToast } from './components/ShareToast';
 import { RankUpModal } from './components/RankUpModal';
 import { WinModal, type DailyWinInfo, type EndlessStageInfo } from './components/WinModal';
+import { MoveRecordsModal } from './components/MoveRecordsModal';
 import { RunOverModal } from './components/RunOverModal';
 import {
   finishEndlessRun,
@@ -26,6 +27,18 @@ import {
   type EndlessRun,
   type EndlessRunResult,
 } from './game/endless';
+import {
+  addMoveRecord,
+  countsForMoveRecord,
+  getMoveTarget,
+  loadRecordAttempt,
+  RECORD_GAME_KEY,
+  RECORD_LABEL,
+  RECORD_SETTINGS,
+  syncRecordAttempt,
+  type MoveRecordResult,
+} from './game/moveRecords';
+import { defaultSeed } from './game/puzzleGenerator';
 import { DEFAULT_SETTINGS } from './game/levelConfig';
 import {
   buildDailyShareUrl,
@@ -128,6 +141,8 @@ function App() {
   const [endlessRun, setEndlessRun] = useState<EndlessRun | null>(null);
   const [endlessStageInfo, setEndlessStageInfo] = useState<EndlessStageInfo | null>(null);
   const [runResult, setRunResult] = useState<EndlessRunResult | null>(null);
+  const [moveRecord, setMoveRecord] = useState<MoveRecordResult | null>(null);
+  const [showMoveRecords, setShowMoveRecords] = useState(false);
 
   // Freeze the clock whenever the board isn't the thing on screen
   const gamePaused =
@@ -136,6 +151,7 @@ function App() {
     showScoreboard ||
     showShop ||
     showProfile ||
+    showMoveRecords ||
     showStatistics;
 
   const { state, moveBalls, canDrop, undo, newGame, setGame, clearComboPops, clearComboBreaks } =
@@ -147,6 +163,7 @@ function App() {
       !showScoreboard &&
       !showShop &&
       !showProfile &&
+      !showMoveRecords &&
       !showStatistics &&
       promotedRank === null,
   );
@@ -177,6 +194,38 @@ function App() {
     );
     const stars = calculateStars(state.moves, state.settings, state.journeyStep);
     setEarnedStars(stars);
+
+    const countsForList = countsForMoveRecord({
+      config: state.config,
+      endlessStage: state.endlessStage,
+      recordAttempt: state.recordAttempt,
+    });
+    if (countsForList) {
+      const result = addMoveRecord(state.moves);
+      setMoveRecord(result);
+      if (result.coins > 0) {
+        addCoins(result.coins);
+        setCosmeticsTick((n) => n + 1);
+      }
+    }
+
+    // Record attempt: only the move count matters — no score, weekly points or best score
+    if (state.recordAttempt) {
+      recordWinStats({
+        gameKey: RECORD_GAME_KEY,
+        label: RECORD_LABEL,
+        score,
+        moves: state.moves,
+        stars,
+        maxCombo: state.maxCombo,
+      });
+      const unlocked = checkAchievements({ stars, maxCombo: state.maxCombo });
+      if (unlocked.length > 0) {
+        setNewAchievements(unlocked);
+        setProfileRefreshKey((n) => n + 1);
+      }
+      return;
+    }
 
     // Endless: the board feeds the run; records, total score and coins wait for the run's end
     if (state.endlessStage !== null) {
@@ -310,6 +359,7 @@ function App() {
     state.dailyDate,
     state.endlessStage,
     state.maxCombo,
+    state.recordAttempt,
     endlessRun,
   ]);
 
@@ -373,6 +423,10 @@ function App() {
       saveEndlessRun(endlessRun, state);
     }
   }, [endlessRun, state]);
+
+  useEffect(() => {
+    if (state.recordAttempt) syncRecordAttempt(state);
+  }, [state]);
 
   useEffect(() => {
     if (state.comboPops.length === 0) return;
@@ -482,6 +536,7 @@ function App() {
     setDailyWinInfo(null);
     setEndlessStageInfo(null);
     setRunResult(null);
+    setMoveRecord(null);
   }, []);
 
   const startEndlessBoard = useCallback(
@@ -513,6 +568,19 @@ function App() {
     setEndlessRun(parked.run);
     startEndlessBoard(parked.run, parked.board ?? undefined);
   }, [startEndlessBoard]);
+
+  /** Picks up an unfinished attempt, otherwise deals a new full-size board */
+  const startRecord = useCallback(() => {
+    unlock();
+    setActiveSettings(RECORD_SETTINGS);
+    setGame(RECORD_SETTINGS, defaultSeed(), {
+      recordAttempt: true,
+      resume: loadRecordAttempt() ?? undefined,
+    });
+    setScreen('game');
+    resetRoundUi();
+    setShowTutorial(false);
+  }, [setGame, unlock, resetRoundUi]);
 
   const startNextEndlessStage = useCallback(() => {
     if (!endlessRun) return;
@@ -565,8 +633,9 @@ function App() {
 
   const restartBoard = useCallback(() => {
     resetRoundUi();
-    newGame();
-  }, [newGame, resetRoundUi]);
+    // Replaying a memorized board would make the record meaningless
+    newGame(state.recordAttempt ? defaultSeed() : undefined);
+  }, [newGame, resetRoundUi, state.recordAttempt]);
 
   useEffect(() => {
     if (!usernameReady) return;
@@ -665,6 +734,10 @@ function App() {
   // Endless: the run is already saved, so leaving just parks it for "Devam Et"
   const handleMenu = useCallback(() => {
     goMenu();
+    if (state.recordAttempt && state.status === 'playing' && state.moves > 0) {
+      showShareToast('Denemen kaydedildi, menüden devam edebilirsin');
+      return;
+    }
     if (!endlessRun || state.endlessStage === null) return;
     if (loadEndlessRun()) {
       setEndlessRun(null);
@@ -673,7 +746,17 @@ function App() {
     }
     // Storage unavailable — bank the run instead of losing it
     showRunBankedToast(endRun(endlessRun));
-  }, [endlessRun, state.endlessStage, goMenu, endRun, showShareToast, showRunBankedToast]);
+  }, [
+    endlessRun,
+    state.endlessStage,
+    state.recordAttempt,
+    state.status,
+    state.moves,
+    goMenu,
+    endRun,
+    showShareToast,
+    showRunBankedToast,
+  ]);
 
   const handleUndo = useCallback(() => {
     undo();
@@ -690,6 +773,14 @@ function App() {
   const bestStars = loadBestStars(state.gameKey);
   const totalScore = loadTotalScore();
   const inventory = loadInventory();
+  const moveTarget = countsForMoveRecord(state) ? getMoveTarget() : null;
+  const moveRecordsModal = (
+    <MoveRecordsModal
+      open={showMoveRecords}
+      onClose={() => setShowMoveRecords(false)}
+      highlightAt={moveRecord?.at}
+    />
+  );
   void cosmeticsTick;
   void scoreRefreshKey;
 
@@ -720,6 +811,9 @@ function App() {
           onStartDaily={startDaily}
           onStartEndless={startEndless}
           onResumeEndless={resumeEndless}
+          onStartRecord={startRecord}
+          onOpenMoveRecords={() => setShowMoveRecords(true)}
+          moveRecordsModal={moveRecordsModal}
           onOpenLeaderboard={() => openScoreboard('all')}
           onOpenDailyBoard={() => openScoreboard('daily')}
           onOpenWeeklyBoard={() => openScoreboard('week')}
@@ -759,6 +853,7 @@ function App() {
           <HUD
             state={state}
             totalScore={totalScore}
+            moveTarget={moveTarget}
             onOpenScoreboard={() => openScoreboard(state.dailyDate ? 'daily' : 'all')}
           />
           <main className="app__board">
@@ -795,11 +890,13 @@ function App() {
               })}
               onPlayAgain={restartBoard}
               onMenu={handleMenu}
-              onShare={state.endlessStage === null ? handleSharePuzzle : undefined}
+              onShare={state.endlessStage === null && !state.recordAttempt ? handleSharePuzzle : undefined}
               dailyInfo={dailyWinInfo}
               onOpenDailyBoard={() => openScoreboard('daily')}
               endlessInfo={endlessStageInfo}
               onNextStage={startNextEndlessStage}
+              moveRecord={moveRecord}
+              onOpenMoveRecords={() => setShowMoveRecords(true)}
             />
             {state.endlessStage === null ? (
               <TimeUpModal state={state} onRetry={restartBoard} onMenu={goMenu} />
@@ -820,6 +917,7 @@ function App() {
               state.undoLimit !== null ? Math.max(0, state.undoLimit - state.undosUsed) : null
             }
             canRestart={state.endlessStage === null}
+            restartLabel={state.recordAttempt ? 'Yeni' : undefined}
             soundMuted={muted}
             onUndo={handleUndo}
             onRestart={restartBoard}
@@ -836,6 +934,7 @@ function App() {
             tab={scoreboardTab}
             onTabChange={setScoreboardTab}
           />
+          {moveRecordsModal}
         </div>
       )}
       <ShareToast message={shareToast} />

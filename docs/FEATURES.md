@@ -75,6 +75,14 @@ Mobil ve tablet odaklı web tabanlı renk sıralama bulmacası.
 - Koşu otomatik kaydedilir: Menü'ye dönünce ya da uygulama kapanınca karttaki **Devam Et** aynı tahtadan (hamle, süre, combo, geri alma hakkı dahil) sürdürür
 - **Yeni koşu** onay ister; bekleyen koşu bitirilip puanı ve coin'i yazılır. Sonuç paylaşılabilir
 
+### 2.3 12'lik Hamle Rekoru
+
+- 12×12 tahtayı **en az hamleyle** bitirme hedefi; sonsuz modun 12 renkli aşamaları (17+) da sayılır
+- HUD'da `🎯 Rekor 281`; rekor geçilince söner, koşu bitmez. Rekor yokken hedef playtest tahmini (263)
+- Yeni rekor +50 coin; eşit skor rekor sayılmaz. En iyi 10 skor tarihle listelenir (yalnızca cihazda)
+- **12'lik Rekor** kartı: 12 renge bir kez ulaşınca menüde açılır. Hamle limiti yok, 3 geri alma, "Yeni" her zaman yeni tahta verir
+- Denemenin puanı koşuya, toplam puana ve haftalık lige **yazılmaz**; yarım kalan deneme karttan sürer
+
 ---
 
 ## 3. Kontroller & UI

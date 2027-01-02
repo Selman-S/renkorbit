@@ -86,6 +86,7 @@
 - [x] Menüde kart (6 adım sonra açılır), sonuç paylaşımı
 - [x] Yarım kalan koşu kaydedilir (`renkorbit_endless_run`), kartta "Devam Et" / "Yeni koşu"
 - [x] Rozet: Sonsuz Gezgin (10 aşama)
+- [x] 12'lik hamle rekoru: en iyi 10 liste, HUD hedefi, menüden doğrudan deneme (Ocak 2027)
 - [ ] Online sonsuz mod tablosu (`endless_runs`) — istenirse
 - [ ] Aşama 15+ zorluk platosu (12×12, limit ×1.5 sabit) — oyuncu verisine göre ayarla
 

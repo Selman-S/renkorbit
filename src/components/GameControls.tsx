@@ -6,6 +6,7 @@ interface GameControlsProps {
   undoLeft?: number | null;
   /** Hidden in endless — restarting would dodge the move limit */
   canRestart?: boolean;
+  restartLabel?: string;
   soundMuted: boolean;
   onUndo: () => void;
   onRestart: () => void;
@@ -18,6 +19,7 @@ export function GameControls({
   canUndo,
   undoLeft = null,
   canRestart = true,
+  restartLabel = 'Yeniden',
   soundMuted,
   onUndo,
   onRestart,
@@ -60,7 +62,7 @@ export function GameControls({
       </button>
       {canRestart && (
         <button type="button" className="game-controls__btn game-controls__btn--primary" onClick={onRestart}>
-          Yeniden
+          {restartLabel}
         </button>
       )}
     </footer>

@@ -12,6 +12,7 @@ npm run build          # tsc -b && vite build
 npm run lint           # eslint .
 npm run preview
 npm run test:layout    # useBoardLayout boyut simülasyonu (scripts/test-layout.mjs)
+npm run test:records   # hamle rekoru kuralları
 npm run report:bonus   # bonus eğrisi raporu
 npm run generate:icons # PWA ikonları (sh gerekir)
 npm run reset:leaderboard
@@ -58,7 +59,8 @@ React 19, TypeScript 6, Vite 8, framer-motion. Online liderlik tablosu için Sup
 - Kazanma modalı 850 ms gecikmeli açılır (`winRevealed`), yeni tahta başlatan her yol `resetRoundUi()` çağırır.
 - **Günlük bulmaca** (`daily.ts`): `GameState.dailyDate` (YYYY-MM-DD, cihazın yerel günü) doluysa oyun günlük moddadır; seed `hashString('renkorbit-daily-v1-' + tarih)`, `gameKey = daily_<tarih>`. `hashString`'i ve seed formatını değiştirme — herkesin aynı tahtayı görmesi buna bağlı. Seri/coin/tablo yalnızca günün **ilk** bitirişinde (`recordDailyWin().firstClear`). Günlük istatistikler tek `daily` satırında toplanır.
 - **Sonsuz mod** (`endless.ts`): `GameState.endlessStage` doluysa endless; `moveLimit` dolunca reducer `status: 'lost'` yapar (kazanan son hamle yine kazanır). Koşu (`EndlessRun`) reducer'da değil App state'inde tutulur; her aşama yeni bir `SET_GAME`. Aşama kazancı en iyi skor/toplam puan/coin akışına girmez, hepsi koşu sonunda `finishEndlessRun` ile. Endless'te "Yeniden" gizli. Koşu her değişiklikte `endless_run`'a yazılır (`saveEndlessRun`); Menü koşuyu bitirmez, menü kartındaki "Devam Et" aynı tahtadan sürdürür (`SET_GAME.resume`). "Yeni koşu" bekleyen koşuyu önce `endRun` ile kapatır.
-- Mod seçimi `setGame(settings, seed, { journeyStep | dailyDate | endlessStage })` ile; hiçbiri yoksa serbest (paylaşılan) tahta.
+- **12'lik hamle rekoru** (`moveRecords.ts`): `countsForMoveRecord` 12 renkli endless aşamalarını ve `GameState.recordAttempt` tahtalarını kapsar. `addMoveRecord` coin'i yalnızca bildirir, ödemeyi App yapar. Deneme puanı hiçbir toplama yazılmaz. "Yeni" aynı seed'i asla tekrar vermez. Kilit: `hasReachedMaxBoard()`. Test: `npm run test:records`.
+- Mod seçimi `setGame(settings, seed, { journeyStep | dailyDate | endlessStage | recordAttempt })` ile; hiçbiri yoksa serbest (paylaşılan) tahta.
 - **Ödüller:** `checkAchievements()` yeni açılan rozetlerin coin'ini kendisi öder; `checkRankPromotion()` / `migratePlayerRank()` atlanan rütbelerin ödülünü de öder. Çağıran tarafta tekrar `addCoins` yapma.
 - **Mağaza** (`shop.ts`): tipler `ballSkin | tubeSkin | theme`, ürün id'si `skin-* / tube-* / theme-*`. Tüp skinleri `.game-board--tube-<id>` sınıfıyla uygulanır ve yalnızca renk/glow değiştirir — boyut değiştirmek `useBoardLayout`'u bozar. Temalar `App.css`'te `.app.theme-<id>`. Yeni arka plan görseli eklerken lisansını doğrula (önceki `cosmic1.jpg` filigranlı stok görsel olduğu için silindi).
 - `App.css`'teki `.app > * { position: relative }` kuralı `.app`'in doğrudan çocuklarındaki `position: fixed`'i ezer. Tam ekran overlay/toast'ı `.app` altına koyacaksan `createPortal(..., document.body)` kullan (`RankUpModal`, `ShareToast` böyle).
@@ -68,7 +70,7 @@ React 19, TypeScript 6, Vite 8, framer-motion. Online liderlik tablosu için Sup
 
 ## Kalıcılık
 
-- İlerleme `localStorage` üzerinde tutulur. Anahtarlar `renkorbit_` ile başlar: `journey`, `total_score`, `best_*`, `stars_*`, `coins`, `inventory`, `achievements`, `stats`, `score_history`, `rank_tier`, `username`, `player_id`, `tutorial_done`, `sound_muted`, `scoring_version`, `daily` (`{lastDate, streak, bestStreak, results}`, son 60 gün), `endless_best`, `endless_run` (`{run, board}`, yarım kalan koşu), `rewards_backfill_v1`, `weekly` (`{week, score, prev, claimed}`).
+- İlerleme `localStorage` üzerinde tutulur. Anahtarlar `renkorbit_` ile başlar: `journey`, `total_score`, `best_*`, `stars_*`, `coins`, `inventory`, `achievements`, `stats`, `score_history`, `rank_tier`, `username`, `player_id`, `tutorial_done`, `sound_muted`, `scoring_version`, `daily` (`{lastDate, streak, bestStreak, results}`, son 60 gün), `endless_best`, `endless_run` (`{run, board}`, yarım kalan koşu), `max_board_reached`, `move_records` (en iyi 10), `record_attempt` (yarım deneme), `rewards_backfill_v1`, `weekly` (`{week, score, prev, claimed}`).
 - `src/game/migrations.ts` tek seferlik migrasyonları tutar (`runStorageMigrations`, App'te lazy `useState` ile ilk render'dan önce çalışır). Puan formülünü değiştirirsen `SCORING_VERSION`'ı artır.
 - Ses `useSound.play(event, level)` ile; `level` olaya göre yığın yüksekliği / combo seviyesi / yıldız indeksi. Haptik `src/lib/haptics.ts`, mute'tan bağımsız.
 - `localStorage` erişimi her zaman `try/catch` içindedir (gizli mod, kota). Yeni okuma/yazma kodunda aynısını yap.

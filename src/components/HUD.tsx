@@ -9,10 +9,12 @@ import './HUD.css';
 interface HUDProps {
   state: GameState;
   totalScore: number;
+  /** Move count to chase on full-size boards */
+  moveTarget?: { moves: number; isRecord: boolean } | null;
   onOpenScoreboard: () => void;
 }
 
-export function HUD({ state, totalScore, onOpenScoreboard }: HUDProps) {
+export function HUD({ state, totalScore, moveTarget = null, onOpenScoreboard }: HUDProps) {
   const score = getLiveScore(state.comboScore);
   const shownScore = useCountUp(score, 450);
 
@@ -104,6 +106,21 @@ export function HUD({ state, totalScore, onOpenScoreboard }: HUDProps) {
       <div className="hud__meta">
         <span className="hud__meta-item">{state.config.label}</span>
         <span className="hud__meta-divider">·</span>
+        {moveTarget && (
+          <>
+            <span
+              className={`hud__meta-item hud__meta-item--target${
+                // A record has to be beaten, the first target only matched
+                state.moves >= moveTarget.moves + (moveTarget.isRecord ? 0 : 1)
+                  ? ' hud__meta-item--missed'
+                  : ''
+              }`}
+            >
+              🎯 {moveTarget.isRecord ? 'Rekor' : 'Hedef'} {moveTarget.moves}
+            </span>
+            <span className="hud__meta-divider">·</span>
+          </>
+        )}
         {state.moveLimit !== null ? (
           <span
             className={`hud__meta-item${
@@ -117,7 +134,8 @@ export function HUD({ state, totalScore, onOpenScoreboard }: HUDProps) {
         ) : (
           <span className="hud__meta-item">{state.moves} hamle</span>
         )}
-        {undoLeft !== null && (
+        {/* The undo button shows the count too; drop it here when the target needs the room */}
+        {undoLeft !== null && !moveTarget && (
           <>
             <span className="hud__meta-divider">·</span>
             <span className={`hud__meta-item${undoLeft === 0 ? ' hud__meta-item--urgent' : ''}`}>

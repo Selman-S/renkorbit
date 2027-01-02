@@ -10,11 +10,14 @@ import type { Column, GameState, SavedBoard } from './types';
 
 const BEST_KEY = 'renkorbit_endless_best';
 const RUN_KEY = 'renkorbit_endless_run';
+const MAX_BOARD_KEY = 'renkorbit_max_board_reached';
 
 /** Journey steps required before endless unlocks */
 export const ENDLESS_UNLOCK_STEPS = 6;
 export const ENDLESS_UNDO_LIMIT = 3;
 const START_COLORS = 4;
+/** First stage on a full-size board; boards stop growing here */
+export const ENDLESS_MAX_BOARD_STAGE = (MAX_COLORS - START_COLORS) * 2 + 1;
 
 export interface EndlessRun {
   /** Random per run so every run is new; stage seeds derive from it */
@@ -99,7 +102,7 @@ export interface SavedEndlessRun {
 }
 
 /** Undos are capped per board, so older snapshots can never be reached */
-function toSavedBoard(state: GameState): SavedBoard {
+export function toSavedBoard(state: GameState): SavedBoard {
   return {
     columns: state.columns,
     moves: state.moves,
@@ -146,7 +149,7 @@ function isValidColumns(columns: unknown, stage: number): columns is Column[] {
   );
 }
 
-function isValidBoard(board: SavedBoard | null, stage: number): board is SavedBoard {
+export function isValidBoard(board: SavedBoard | null, stage: number): board is SavedBoard {
   return (
     !!board &&
     [
@@ -184,6 +187,22 @@ export function loadEndlessRun(): SavedEndlessRun | null {
   }
 }
 
+const reachedMaxBoard = (stagesCleared: number): boolean =>
+  stagesCleared >= ENDLESS_MAX_BOARD_STAGE - 1;
+
+/** Has any run — best, parked or finished — got to a full-size board? */
+export function hasReachedMaxBoard(): boolean {
+  try {
+    if (localStorage.getItem(MAX_BOARD_KEY) === '1') return true;
+  } catch {
+    /* ignore */
+  }
+  return (
+    reachedMaxBoard(loadEndlessBest()?.stagesCleared ?? 0) ||
+    reachedMaxBoard(loadEndlessRun()?.run.stagesCleared ?? 0)
+  );
+}
+
 export interface EndlessRunResult {
   runScore: number;
   stagesCleared: number;
@@ -195,6 +214,14 @@ export interface EndlessRunResult {
 /** Close out a run: drop its save, store a new best if beaten, report coins to award */
 export function finishEndlessRun(run: EndlessRun): EndlessRunResult {
   clearEndlessRun();
+  // The best run is picked by score, so remember this separately
+  if (reachedMaxBoard(run.stagesCleared)) {
+    try {
+      localStorage.setItem(MAX_BOARD_KEY, '1');
+    } catch {
+      /* ignore */
+    }
+  }
   const previousBest = loadEndlessBest();
   const isNewBest =
     run.stagesCleared > 0 && (previousBest === null || run.runScore > previousBest.runScore);

@@ -133,19 +133,32 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  flex-wrap: wrap;
+  gap: 2px 6px;
   margin-top: 4px;
   font-size: 0.72rem;
   color: var(--text-dim);
 }
 
 .hud__meta-item {
+  white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
 
 .hud__meta-item--urgent {
   color: #ff8a8a;
   font-weight: 800;
+}
+
+.hud__meta-item--target {
+  color: var(--accent-gold);
+  font-weight: 800;
+  transition: opacity 0.3s;
+}
+
+.hud__meta-item--missed {
+  color: inherit;
+  opacity: 0.5;
 }
 
 .hud__meta-divider {

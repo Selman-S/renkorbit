@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { getUnlockedCount, ACHIEVEMENTS } from '../game/achievements';
 import { loadCoins } from '../game/coins';
 import { loadTotalScore } from '../game/scoring';
@@ -15,6 +15,7 @@ import { getPlayerRank } from '../game/ranks';
 import { getStarThresholds } from '../game/stars';
 import { DailyCard } from './DailyCard';
 import { EndlessCard } from './EndlessCard';
+import { RecordCard } from './RecordCard';
 import { WeeklyCard } from './WeeklyCard';
 import { InstallAppModal } from './InstallAppModal';
 import { RankBadge } from './RankBadge';
@@ -49,6 +50,9 @@ interface LevelSelectProps {
   onStartDaily?: () => void;
   onStartEndless?: () => void;
   onResumeEndless: () => void;
+  onStartRecord: () => void;
+  onOpenMoveRecords: () => void;
+  moveRecordsModal: ReactNode;
   onOpenDailyBoard?: () => void;
   onOpenWeeklyBoard?: () => void;
   scoreboardTab?: ScoreboardTab;
@@ -78,6 +82,9 @@ export function LevelSelect({
   onStartDaily,
   onStartEndless,
   onResumeEndless,
+  onStartRecord,
+  onOpenMoveRecords,
+  moveRecordsModal,
   onOpenDailyBoard,
   onOpenWeeklyBoard,
   scoreboardTab = 'all',
@@ -197,6 +204,7 @@ export function LevelSelect({
           )}
           {onOpenWeeklyBoard && <WeeklyCard key={scoreRefreshKey} onOpenBoard={onOpenWeeklyBoard} />}
           {onStartEndless && <EndlessCard onPlay={onStartEndless} onResume={onResumeEndless} />}
+          <RecordCard onPlay={onStartRecord} onOpenList={onOpenMoveRecords} />
           <p className="level-select__section-title">Galaksi yolu</p>
 
           <ol className="journey-path">
@@ -327,6 +335,8 @@ export function LevelSelect({
           onTabChange={onScoreboardTabChange}
         />
       )}
+
+      {moveRecordsModal}
 
       <InstallAppModal
         open={showInstall}

@@ -4,6 +4,7 @@ import { calculateScoreBreakdown, formatTime, type BestScore } from '../game/sco
 import { getStarThresholds, type StarCount } from '../game/stars';
 import type { GameState } from '../game/types';
 import { useCountUp } from '../hooks/useCountUp';
+import { RECORD_LABEL, type MoveRecordResult } from '../game/moveRecords';
 import { StarRow } from './StarRow';
 import './WinModal.css';
 
@@ -48,6 +49,9 @@ interface WinModalProps {
   onOpenDailyBoard?: () => void;
   endlessInfo?: EndlessStageInfo | null;
   onNextStage?: () => void;
+  /** Set when the board counted for the fewest-moves list */
+  moveRecord?: MoveRecordResult | null;
+  onOpenMoveRecords?: () => void;
 }
 
 /** 0 title · 1 stars · 2 score rows · 3 badges + actions */
@@ -81,6 +85,8 @@ export function WinModal({
   onOpenDailyBoard,
   endlessInfo = null,
   onNextStage,
+  moveRecord = null,
+  onOpenMoveRecords,
 }: WinModalProps) {
   return (
     <AnimatePresence>
@@ -112,11 +118,21 @@ export function WinModal({
             onOpenDailyBoard={onOpenDailyBoard}
             endlessInfo={endlessInfo}
             onNextStage={onNextStage}
+            moveRecord={moveRecord}
+            onOpenMoveRecords={onOpenMoveRecords}
           />
         </motion.div>
       )}
     </AnimatePresence>
   );
+}
+
+function describeMoveRecord({ moves, previousBest, isNewBest, rank }: MoveRecordResult): string {
+  if (previousBest === null) return 'İlk rekorun! Sıradaki hedef bunu geçmek';
+  if (isNewBest) return `🏆 Yeni rekor! ${previousBest} → ${moves}`;
+  const gap = moves - previousBest;
+  const place = rank !== null ? ` · listende ${rank}. sıra` : '';
+  return gap === 0 ? `Rekorunla aynı${place}` : `Rekordan ${gap} hamle fazla${place}`;
 }
 
 type WinCardProps = Omit<WinModalProps, 'open'>;
@@ -142,6 +158,8 @@ function WinCard({
   onOpenDailyBoard,
   endlessInfo = null,
   onNextStage,
+  moveRecord = null,
+  onOpenMoveRecords,
 }: WinCardProps) {
   const breakdown = calculateScoreBreakdown(
     state.comboScore,
@@ -170,6 +188,8 @@ function WinCard({
   const isEndless = endlessInfo !== null;
   const replayNoGain = earnedTotalCredit === 0 && earnedCoins === 0 && !isEndless;
   const isDaily = dailyInfo !== null;
+  // Direct attempts are about moves only; their score goes nowhere
+  const isAttempt = state.recordAttempt;
 
   return (
           <motion.div
@@ -186,7 +206,7 @@ function WinCard({
             <h2 id="win-modal-title" className="win-modal__title">
               {isEndless ? `Aşama ${endlessInfo.stage}!` : 'Tebrikler!'}
             </h2>
-            <p className="win-modal__subtitle">{state.config.label} tamamlandı</p>
+            <p className="win-modal__subtitle">{isAttempt ? RECORD_LABEL : `${state.config.label} tamamlandı`}</p>
 
             <div className="win-modal__stars-wrap">
               {stage >= 1 ? (
@@ -201,7 +221,7 @@ function WinCard({
                 <StarRow count={0} size="lg" />
               )}
               <AnimatePresence>
-                {stage >= 2 && (
+                {stage >= 2 && !moveRecord && (
                   <motion.span
                     key="star-hint"
                     className={`win-modal__star-target${earnedStars === 3 ? ' win-modal__star-target--perfect' : ''}`}
@@ -280,172 +300,192 @@ function WinCard({
               )}
             </AnimatePresence>
 
-            <div className="win-modal__scores">
-              <AnimatePresence>
-                {stage >= 2 && (
-                  <>
-                    <motion.div
-                      key="gross"
-                      className="win-modal__row"
-                      {...rowMotion}
-                      transition={{ duration: 0.25 }}
-                    >
-                      <span>Brüt puan</span>
-                      <strong>{breakdown.grossScore}</strong>
-                    </motion.div>
-                    {breakdown.moveBonus > 0 && (
+            <AnimatePresence>
+              {stage >= 2 && moveRecord && (
+                <motion.div
+                  key="move-record"
+                  className={`win-modal__moves${moveRecord.isNewBest ? ' win-modal__moves--best' : ''}`}
+                  initial={{ opacity: 0, scale: 0.7 }}
+                  animate={{ opacity: 1, scale: moveRecord.isNewBest ? [0.7, 1.1, 1] : 1 }}
+                  transition={{ duration: 0.45, ease: 'easeOut' }}
+                >
+                  <strong className="win-modal__moves-value">{moveRecord.moves} hamle</strong>
+                  <span>{describeMoveRecord(moveRecord)}</span>
+                  {moveRecord.coins > 0 && (
+                    <span className="win-modal__moves-coins">+{moveRecord.coins} 🪙</span>
+                  )}
+                </motion.div>
+              )}
+            </AnimatePresence>
+
+            {!isAttempt && (
+              <div className="win-modal__scores">
+                <AnimatePresence>
+                  {stage >= 2 && (
+                    <>
                       <motion.div
-                        key="move"
-                        className="win-modal__row win-modal__row--bonus"
+                        key="gross"
+                        className="win-modal__row"
                         {...rowMotion}
-                        transition={{ duration: 0.25, delay: 0.09 }}
+                        transition={{ duration: 0.25 }}
                       >
-                        <span>
-                          Hamle bonusu ({breakdown.moves} / ≤{breakdown.targets.minMoves})
-                        </span>
-                        <strong>+{breakdown.moveBonus}</strong>
+                        <span>Brüt puan</span>
+                        <strong>{breakdown.grossScore}</strong>
                       </motion.div>
-                    )}
-                    {breakdown.timeBonus > 0 && (
+                      {breakdown.moveBonus > 0 && (
+                        <motion.div
+                          key="move"
+                          className="win-modal__row win-modal__row--bonus"
+                          {...rowMotion}
+                          transition={{ duration: 0.25, delay: 0.09 }}
+                        >
+                          <span>
+                            Hamle bonusu ({breakdown.moves} / ≤{breakdown.targets.minMoves})
+                          </span>
+                          <strong>+{breakdown.moveBonus}</strong>
+                        </motion.div>
+                      )}
+                      {breakdown.timeBonus > 0 && (
+                        <motion.div
+                          key="time"
+                          className="win-modal__row win-modal__row--bonus"
+                          {...rowMotion}
+                          transition={{ duration: 0.25, delay: 0.18 }}
+                        >
+                          <span>
+                            Süre bonusu ({formatTime(breakdown.elapsedSec)} / ≤
+                            {formatTime(breakdown.targets.minTimeSec)})
+                          </span>
+                          <strong>+{breakdown.timeBonus}</strong>
+                        </motion.div>
+                      )}
                       <motion.div
-                        key="time"
-                        className="win-modal__row win-modal__row--bonus"
+                        key="total"
+                        className="win-modal__row win-modal__row--total"
                         {...rowMotion}
-                        transition={{ duration: 0.25, delay: 0.18 }}
+                        transition={{ duration: 0.25, delay: 0.27 }}
                       >
-                        <span>
-                          Süre bonusu ({formatTime(breakdown.elapsedSec)} / ≤
-                          {formatTime(breakdown.targets.minTimeSec)})
-                        </span>
-                        <strong>+{breakdown.timeBonus}</strong>
+                        <span>{isEndless ? 'Tahta puanı' : 'Toplam puan'}</span>
+                        <strong>{shownTotal}</strong>
                       </motion.div>
-                    )}
-                    <motion.div
-                      key="total"
-                      className="win-modal__row win-modal__row--total"
-                      {...rowMotion}
-                      transition={{ duration: 0.25, delay: 0.27 }}
-                    >
-                      <span>{isEndless ? 'Tahta puanı' : 'Toplam puan'}</span>
-                      <strong>{shownTotal}</strong>
-                    </motion.div>
-                  </>
-                )}
-                {stage >= 3 && isEndless && (
-                  <>
-                    <motion.div
-                      key="stage-score"
-                      className="win-modal__row win-modal__row--credit"
-                      {...rowMotion}
-                      transition={{ duration: 0.25 }}
-                    >
-                      <span>Aşama çarpanı ×{endlessInfo.multiplier.toFixed(1)}</span>
-                      <strong>+{endlessInfo.stageScore}</strong>
-                    </motion.div>
-                    <motion.div
-                      key="run-score"
-                      className="win-modal__row win-modal__row--total"
-                      {...rowMotion}
-                      transition={{ duration: 0.25, delay: 0.09 }}
-                    >
-                      <span>Koşu puanı</span>
-                      <strong>{endlessInfo.runScore}</strong>
-                    </motion.div>
-                    <motion.div
-                      key="next-stage"
-                      className="win-modal__row win-modal__row--hint"
-                      {...rowMotion}
-                      transition={{ duration: 0.25, delay: 0.18 }}
-                    >
-                      <span>
-                        Sıradaki: {endlessInfo.nextColors}×{endlessInfo.nextColors} · en fazla{' '}
-                        {endlessInfo.nextMoveLimit} hamle
-                      </span>
-                    </motion.div>
-                  </>
-                )}
-                {stage >= 3 && !isEndless && (
-                  <>
-                    {earnedTotalCredit > 0 && (
+                    </>
+                  )}
+                  {stage >= 3 && isEndless && (
+                    <>
                       <motion.div
-                        key="credit"
+                        key="stage-score"
                         className="win-modal__row win-modal__row--credit"
                         {...rowMotion}
                         transition={{ duration: 0.25 }}
                       >
-                        <span>Toplam puana</span>
-                        <strong>+{earnedTotalCredit} 👑</strong>
+                        <span>Aşama çarpanı ×{endlessInfo.multiplier.toFixed(1)}</span>
+                        <strong>+{endlessInfo.stageScore}</strong>
                       </motion.div>
-                    )}
-                    {earnedCoins > 0 && (
                       <motion.div
-                        key="coins"
-                        className="win-modal__row win-modal__row--coins"
+                        key="run-score"
+                        className="win-modal__row win-modal__row--total"
                         {...rowMotion}
                         transition={{ duration: 0.25, delay: 0.09 }}
                       >
-                        <span>Orbit Coin</span>
-                        <strong>+{earnedCoins} 🪙</strong>
+                        <span>Koşu puanı</span>
+                        <strong>{endlessInfo.runScore}</strong>
                       </motion.div>
-                    )}
-                    {isDaily && !dailyInfo?.firstClear ? (
                       <motion.div
-                        key="daily-replay"
+                        key="next-stage"
                         className="win-modal__row win-modal__row--hint"
                         {...rowMotion}
-                        transition={{ duration: 0.25 }}
+                        transition={{ duration: 0.25, delay: 0.18 }}
                       >
-                        <span>Günlük tabloda ilk bitirişin sayılır</span>
+                        <span>
+                          Sıradaki: {endlessInfo.nextColors}×{endlessInfo.nextColors} · en fazla{' '}
+                          {endlessInfo.nextMoveLimit} hamle
+                        </span>
                       </motion.div>
-                    ) : (
-                      replayNoGain && (
+                    </>
+                  )}
+                  {stage >= 3 && !isEndless && (
+                    <>
+                      {earnedTotalCredit > 0 && (
                         <motion.div
-                          key="nogain"
+                          key="credit"
+                          className="win-modal__row win-modal__row--credit"
+                          {...rowMotion}
+                          transition={{ duration: 0.25 }}
+                        >
+                          <span>Toplam puana</span>
+                          <strong>+{earnedTotalCredit} 👑</strong>
+                        </motion.div>
+                      )}
+                      {earnedCoins > 0 && (
+                        <motion.div
+                          key="coins"
+                          className="win-modal__row win-modal__row--coins"
+                          {...rowMotion}
+                          transition={{ duration: 0.25, delay: 0.09 }}
+                        >
+                          <span>Orbit Coin</span>
+                          <strong>+{earnedCoins} 🪙</strong>
+                        </motion.div>
+                      )}
+                      {isDaily && !dailyInfo?.firstClear ? (
+                        <motion.div
+                          key="daily-replay"
                           className="win-modal__row win-modal__row--hint"
                           {...rowMotion}
                           transition={{ duration: 0.25 }}
                         >
-                          <span>Rekoru geçersen puan ve coin kazanırsın</span>
+                          <span>Günlük tabloda ilk bitirişin sayılır</span>
                         </motion.div>
-                      )
-                    )}
-                    {state.maxCombo >= 2 && (
-                      <motion.div
-                        key="combo"
-                        className="win-modal__row win-modal__row--muted"
-                        {...rowMotion}
-                        transition={{ duration: 0.25, delay: 0.18 }}
-                      >
-                        <span>En yüksek combo</span>
-                        <strong>×{state.maxCombo}</strong>
-                      </motion.div>
-                    )}
-                    {bestScore && !isNewRecord && (
-                      <motion.div
-                        key="best"
-                        className="win-modal__row win-modal__row--muted"
-                        {...rowMotion}
-                        transition={{ duration: 0.25, delay: 0.22 }}
-                      >
-                        <span>En iyi puan</span>
-                        <strong>{bestScore.score}</strong>
-                      </motion.div>
-                    )}
-                    {bestStars > 0 && !isNewStars && (
-                      <motion.div
-                        key="beststars"
-                        className="win-modal__row win-modal__row--muted"
-                        {...rowMotion}
-                        transition={{ duration: 0.25, delay: 0.26 }}
-                      >
-                        <span>En iyi yıldız</span>
-                        <StarRow count={bestStars} size="sm" />
-                      </motion.div>
-                    )}
-                  </>
-                )}
-              </AnimatePresence>
-            </div>
+                      ) : (
+                        replayNoGain && (
+                          <motion.div
+                            key="nogain"
+                            className="win-modal__row win-modal__row--hint"
+                            {...rowMotion}
+                            transition={{ duration: 0.25 }}
+                          >
+                            <span>Rekoru geçersen puan ve coin kazanırsın</span>
+                          </motion.div>
+                        )
+                      )}
+                      {state.maxCombo >= 2 && (
+                        <motion.div
+                          key="combo"
+                          className="win-modal__row win-modal__row--muted"
+                          {...rowMotion}
+                          transition={{ duration: 0.25, delay: 0.18 }}
+                        >
+                          <span>En yüksek combo</span>
+                          <strong>×{state.maxCombo}</strong>
+                        </motion.div>
+                      )}
+                      {bestScore && !isNewRecord && (
+                        <motion.div
+                          key="best"
+                          className="win-modal__row win-modal__row--muted"
+                          {...rowMotion}
+                          transition={{ duration: 0.25, delay: 0.22 }}
+                        >
+                          <span>En iyi puan</span>
+                          <strong>{bestScore.score}</strong>
+                        </motion.div>
+                      )}
+                      {bestStars > 0 && !isNewStars && (
+                        <motion.div
+                          key="beststars"
+                          className="win-modal__row win-modal__row--muted"
+                          {...rowMotion}
+                          transition={{ duration: 0.25, delay: 0.26 }}
+                        >
+                          <span>En iyi yıldız</span>
+                          <StarRow count={bestStars} size="sm" />
+                        </motion.div>
+                      )}
+                    </>
+                  )}
+                </AnimatePresence>
+              </div>
+            )}
 
             <motion.div
               className="win-modal__actions"
@@ -456,6 +496,11 @@ function WinCard({
               {onShare && (
                 <button type="button" className="win-modal__btn win-modal__btn--share" onClick={onShare}>
                   {isDaily ? 'Sonucu paylaş' : 'Paylaş'}
+                </button>
+              )}
+              {moveRecord && onOpenMoveRecords && (
+                <button type="button" className="win-modal__btn" onClick={onOpenMoveRecords}>
+                  En iyiler
                 </button>
               )}
               <button type="button" className="win-modal__btn" onClick={onMenu}>
@@ -475,7 +520,7 @@ function WinCard({
                 </button>
               ) : (
                 <button type="button" className="win-modal__btn win-modal__btn--primary" onClick={onPlayAgain}>
-                  Tekrar
+                  {isAttempt ? 'Yeni tahta' : 'Tekrar'}
                 </button>
               )}
             </motion.div>

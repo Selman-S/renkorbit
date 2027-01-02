@@ -56,6 +56,8 @@ export interface GameState {
   dailyDate: string | null;
   /** 1-based stage when playing endless mode, else null */
   endlessStage: number | null;
+  /** Direct fewest-moves attempt on a full-size board */
+  recordAttempt: boolean;
   /** Running out of moves loses the board (endless); null = no limit */
   moveLimit: number | null;
   config: LevelConfig;
@@ -92,6 +94,7 @@ export type GameAction =
       journeyStep?: number;
       dailyDate?: string;
       endlessStage?: number;
+      recordAttempt?: boolean;
       /** Continue this board instead of starting it fresh */
       resume?: SavedBoard;
     }
